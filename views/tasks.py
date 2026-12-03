@@ -22,8 +22,10 @@ import database as db
 from .theme import CALENDAR_PALETTE, PRIORITY_LABELS, PRIORITY_COLORS
 from .calendar_widget import TaskCalendarWidget
 from .dialogs import TaskDetailsDialog
-from .dialogs import TaskEditDialog
+from .dialogs import TaskEditDialog, make_effort_spinbox
 from .gantt import GanttTab
+from .budget import ProjectBudgetDialog
+from .timesheet import TimesheetTab
 
 
 class TaskView(QWidget):
@@ -39,6 +41,23 @@ class TaskView(QWidget):
         title.setObjectName("pageTitle")
         root.addWidget(title)
 
+        effort_row = QHBoxLayout()
+        effort_text = QVBoxLayout()
+        self.effort_label = QLabel("")
+        self.effort_label.setObjectName("pageSubtitle")
+        effort_text.addWidget(self.effort_label)
+        self.allocation_label = QLabel("")
+        self.allocation_label.setObjectName("pageSubtitle")
+        effort_text.addWidget(self.allocation_label)
+        self.booked_label = QLabel("")
+        self.booked_label.setObjectName("pageSubtitle")
+        effort_text.addWidget(self.booked_label)
+        effort_row.addLayout(effort_text, 1)
+        budget_btn = QPushButton("Man-Month Budget...")
+        budget_btn.clicked.connect(self.open_budget)
+        effort_row.addWidget(budget_btn)
+        root.addLayout(effort_row)
+
         self.tabs = QTabWidget()
         root.addWidget(self.tabs)
 
@@ -48,6 +67,9 @@ class TaskView(QWidget):
 
         self.gantt = GanttTab(self.update_from_gantt)
         self.tabs.addTab(self.gantt, "Gantt Chart")
+
+        self.timesheet = TimesheetTab(project_id, on_change=self.refresh_booked)
+        self.tabs.addTab(self.timesheet, "Timesheet")
 
         input_layout = QHBoxLayout()
         self.task_input = QLineEdit()
@@ -89,6 +111,8 @@ class TaskView(QWidget):
 
         input_layout.addWidget(self.task_input, 1)
         input_layout.addWidget(self.priority_input)
+        self.effort_input = make_effort_spinbox()
+        input_layout.addWidget(self.effort_input)
         input_layout.addWidget(add_btn)
         tab1_layout.addLayout(input_layout)
 
@@ -154,6 +178,18 @@ class TaskView(QWidget):
 
         self.rows = []
         self.load_tasks()
+
+    def refresh_booked(self):
+        self.booked_label.setText(db.format_time_summary(db.get_time_summary(self.project_id)))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh_booked()  # time may have been booked on the Daily Log page
+
+    def open_budget(self):
+        if ProjectBudgetDialog(self.project_id, self).exec() == QDialog.DialogCode.Accepted:
+            self.load_tasks()
+            self.refresh_all_callback()
 
     def update_from_gantt(self):
         self.load_tasks()
@@ -251,6 +287,17 @@ class TaskView(QWidget):
         self.gantt.load_tasks(gantt_data, project_start)
         self.project_calendar.set_tasks(task_data)
 
+        effort = db.get_project_effort(self.project_id)
+        self.effort_label.setText(db.format_effort_summary(effort))
+        self.effort_label.setToolTip(db.format_effort_breakdown(effort))
+        budget = db.get_project_budget(self.project_id)
+        allocation_text = db.format_allocation_summary(budget, db.get_project_allocation(self.project_id))
+        self.allocation_label.setText(allocation_text)
+        self.allocation_label.setVisible(bool(allocation_text))
+        self.refresh_booked()
+        if hasattr(self, "timesheet"):
+            self.timesheet.update_summaries()
+
         self.apply_filters()
         self.load_project_day_tasks()
 
@@ -274,7 +321,7 @@ class TaskView(QWidget):
                 continue
             if mode == "Overdue" and (completed or deadline >= today):
                 continue
-            priority, notes = self.extras.get(task_id, (0, ""))
+            priority, notes, effort_days = self.extras.get(task_id, (0, "", None))
             if mode == "High Priority" and priority != 3:
                 continue
 
@@ -287,7 +334,9 @@ class TaskView(QWidget):
             checklist_indicator = " (☑)" if self.subtask_counts.get(task_id, 0) > 0 else ""
             date_str = f"{start_date} to {deadline}" if start_date and start_date != deadline else deadline
             priority_text = f"[{PRIORITY_LABELS[priority]}] " if priority else ""
-            item = QListWidgetItem(f"{priority_text}{title}{checklist_indicator} (Date: {date_str}{time_text})")
+            man_days, estimated = db.task_effort_days(start_date, deadline, start_time, end_time, effort_days)
+            effort_text = f", {'~' if estimated else ''}{man_days:g} md"
+            item = QListWidgetItem(f"{priority_text}{title}{checklist_indicator} (Date: {date_str}{time_text}{effort_text})")
             if priority in PRIORITY_COLORS and not completed:
                 item.setForeground(QColor(PRIORITY_COLORS[priority]))
             if notes:
@@ -332,8 +381,9 @@ class TaskView(QWidget):
         wp = self.work_package_input.currentText().strip()
 
         db.add_task(self.project_id, title, start_date, deadline, start_time, end_time, completed=0, work_package=wp,
-                    priority=self.priority_input.currentIndex())
+                    priority=self.priority_input.currentIndex(), effort_days=self.effort_input.value())
         self.priority_input.setCurrentIndex(0)
+        self.effort_input.setValue(0)
         self.task_input.clear()
         self.load_tasks()
         self.refresh_all_callback()

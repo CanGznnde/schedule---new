@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 import database as db
-from views import ArchiveView, CalendarView, DailyLogView, DashboardView, ProjectsOverviewView, TaskView
+from views import (ArchiveView, CalendarView, DailyLogView, DashboardView, ProjectBudgetDialog,
+                   ProjectsOverviewView, TaskView)
 
 
 THEMES = {
@@ -494,6 +495,9 @@ class PlannerApp(QMainWindow):
             edit_dates_action = menu.addAction("Edit Project Dates")
             edit_dates_action.triggered.connect(lambda: self.edit_project_dates(project_id))
 
+            budget_action = menu.addAction("Man-Month Budget...")
+            budget_action.triggered.connect(lambda: self.edit_project_budget(project_id))
+
             archive_action = menu.addAction("Archive Project")
             archive_action.triggered.connect(lambda: self.archive_project(project_id))
 
@@ -667,6 +671,10 @@ class PlannerApp(QMainWindow):
         db.update_project_dates(project_id, new_start, new_end)
         self.refresh_all_views()
 
+    def edit_project_budget(self, project_id):
+        if ProjectBudgetDialog(project_id, self).exec() == QDialog.DialogCode.Accepted:
+            self.refresh_all_views()
+
     def branch_project(self, source_project_id=None):
         if source_project_id is None:
             source_project_id = self.get_project_id_from_item(self.sidebar.currentItem())
@@ -709,11 +717,12 @@ class PlannerApp(QMainWindow):
             if target_project_id is None:
                 raise ValueError("New branch project was not created.")
 
+            db.set_project_budget(target_project_id, **(db.get_project_budget(source_project_id) or {}))
             extras = db.get_task_extras(source_project_id)
             for task_id, title, start_date, deadline, start_time, end_time, completed, work_package in db.get_tasks(source_project_id):
-                priority, notes = extras.get(task_id, (0, ""))
+                priority, notes, effort_days = extras.get(task_id, (0, "", None))
                 db.add_task(target_project_id, title, start_date, deadline, start_time, end_time, completed,
-                            work_package or "", priority, notes)
+                            work_package or "", priority, notes, effort_days)
         except Exception as exc:
             QMessageBox.warning(self, "Branch Project", f"Could not branch project: {exc}")
             return

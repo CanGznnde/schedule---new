@@ -5,6 +5,8 @@ from PySide6.QtGui import QImage, QTextImageFormat
 from PySide6.QtWidgets import (
     QDateEdit,
     QFileDialog,
+    QGridLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -15,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 import database as db
+from .timesheet import minutes_spinbox
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"}
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp)"
@@ -134,6 +137,10 @@ class DailyLogView(QWidget):
         header.addWidget(self.image_btn)
         root.addLayout(header)
 
+        self.time_box = QGroupBox("Time worked on this day (minutes per project)")
+        self.time_grid = QGridLayout(self.time_box)
+        root.addWidget(self.time_box)
+
         self.text_area = LogTextEdit()
         self.text_area.setPlaceholderText("Capture progress, blockers, and notes from the day...\nTip: paste a screenshot or drag an image here.")
         self.text_area.textChanged.connect(self.auto_save)
@@ -153,6 +160,41 @@ class DailyLogView(QWidget):
         self.text_area.set_log(db.get_log(date_str))
         self.text_area.blockSignals(False)
         self.status.setText("Log loaded.")
+        self.load_time_entries()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.load_time_entries()  # entries may have been changed on a project's Timesheet tab
+
+    def load_time_entries(self):
+        while self.time_grid.count():
+            widget = self.time_grid.takeAt(0).widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        date_str = self.date_picker.date().toString(Qt.DateFormat.ISODate)
+        entries = db.get_time_entries_for_date(date_str)
+        self.time_spins = []
+        columns = 3
+        for idx, (project_id, name, _, _) in enumerate(db.get_projects()):
+            spin = minutes_spinbox(entries.get(project_id, 0))
+            spin.valueChanged.connect(lambda value, pid=project_id, d=date_str: self.save_time(pid, d, value))
+            row, col = divmod(idx, columns)
+            self.time_grid.addWidget(QLabel(name), row, col * 2)
+            self.time_grid.addWidget(spin, row, col * 2 + 1)
+            self.time_spins.append(spin)
+
+        self.time_total = QLabel()
+        self.time_grid.addWidget(self.time_total, self.time_grid.rowCount(), 0, 1, columns * 2)
+        self.update_time_total()
+
+    def save_time(self, project_id, date_str, minutes):
+        db.set_time_entry(project_id, date_str, minutes)
+        self.update_time_total()
+
+    def update_time_total(self):
+        total = sum(spin.value() for spin in self.time_spins)
+        self.time_total.setText(f"Total for the day: {db.format_minutes(total)}")
 
     def auto_save(self):
         date_str = self.date_picker.date().toString(Qt.DateFormat.ISODate)

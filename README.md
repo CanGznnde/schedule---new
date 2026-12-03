@@ -11,6 +11,9 @@ Built with Python, PySide6 (Qt) and SQLite.
 - **Dashboard** – counts of projects, open, completed, due-today and overdue tasks, a banner for your next meeting, and a list of upcoming deadlines (due-today items in red).
 - **Projects** – create projects with optional start/end dates, rename them, and drag them in the sidebar to reorder.
 - **Tasks** – each task has a title, start date, deadline, optional start/end time, an optional *work package* used for grouping, a **priority** (None/Low/Medium/High) and free-text **notes**. Tasks can be checked off and can have a checklist. Press Enter in the title box to add a task, and use the *High Priority* filter to focus.
+- **Man-month effort** – each task can have an *Effort* in man-days; left on *Auto*, it is estimated from the task's working days (Mon–Fri), or from its time range for timed tasks (e.g. a 1-hour meeting = 0.125 man-days). Projects show total, done and remaining man-months (1 MM = 215/12 ≈ 17.92 days, per the MGA), a per-work-package breakdown on hover, and, when the project has a date range, the average team size it implies.
+- **Man-month budget** – right-click a project → *Man-Month Budget...* (or the button on the project page). Enter the project's total person-months, duration, number of people, hours per day and workdays per month. The planner then shows how much time each person books per workday (e.g. 24.1 PM / 36 months / 7 people → 0 h 37 min/day) and the minutes left over each month to spread by hand, with two cross-checks. Task effort is also shown as a percentage of the budget.
+- **Timesheet** – tasks are the *plan*; the time you actually worked is entered by hand, in minutes per project per day, either on the *Daily Log* page or on a project's *Timesheet* tab. The app adds it up per month and shows the monthly workload in hours and person-months, next to the budget's monthly target and the difference, plus the total booked against your share of the budget (budget PM / people).
 - **Gantt chart** – per-project timeline with tasks grouped by work package, a dashed **Today** line, and labels that move beside a bar when it is too small to hold them. Drag a bar to reschedule it. Tasks with the work package `Meeting` are treated as meetings and surfaced on the dashboard.
 - **Calendar** – month view with markers on days that have tasks, plus the tasks for the selected day.
 - **Daily log** – notes saved per day, with **images**: paste a screenshot (`Ctrl+V`), drag image files in, or use *Add Image...*. Images are copied into an `attachments/` folder next to the database.
@@ -34,6 +37,14 @@ Built with Python, PySide6 (Qt) and SQLite.
 | ![Archive](docs/screenshots/archive.png) | |
 
 ![Projects overview](docs/screenshots/projects.png)
+
+### Man-month budget and timesheet
+
+| Timesheet (minutes worked per day, monthly workload vs. target) | Man-month budget |
+|---|---|
+| ![Timesheet](docs/screenshots/timesheet.png) | ![Man-month budget](docs/screenshots/man-month-budget.png) |
+
+![Time entry on the daily log](docs/screenshots/time-entry.png)
 
 | Search | Dark mode |
 |---|---|
@@ -96,5 +107,5 @@ GitHub adds the source code archives to every release automatically. The exe sta
 |---|---|
 | `main.py` | Main window, sidebar, project management, theme and application entry point |
 | `database.py` | SQLite schema, migrations, queries and attachment storage |
-| `views/` | One module per screen: `dashboard`, `tasks`, `gantt`, `calendar_view`, `calendar_widget`, `daily_log`, `archive`, `dialogs`, plus shared `theme` |
+| `views/` | One module per screen: `dashboard`, `tasks`, `gantt`, `calendar_view`, `calendar_widget`, `daily_log`, `archive`, `budget` (man-month budget dialog), `timesheet`, `dialogs`, plus shared `theme` |
 | `docs/screenshots/` | Images used in this README |

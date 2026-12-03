@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QDateEdit,
+    QDoubleSpinBox,
     QTimeEdit,
     QTextEdit,
     QVBoxLayout,
@@ -16,6 +17,19 @@ from PySide6.QtWidgets import (
 )
 
 from .theme import PRIORITY_LABELS
+
+
+def make_effort_spinbox():
+    """Spin box for a task's effort in man-days; 0 shows as 'Auto' (estimated from the task dates)."""
+    spin = QDoubleSpinBox()
+    spin.setRange(0, 9999)
+    spin.setDecimals(1)
+    spin.setSingleStep(0.5)
+    spin.setSpecialValueText("Auto")
+    spin.setSuffix(" md")
+    spin.setToolTip("Effort in man-days (20 man-days = 1 man-month).\n"
+                    "Auto = estimated from the task's working days and time range.")
+    return spin
 
 
 class TaskDetailsDialog(QDialog):
@@ -144,6 +158,10 @@ class TaskEditDialog(QDialog):
         self.priority_input.setCurrentIndex(max(0, min(task[9], len(PRIORITY_LABELS) - 1)))
         layout.addRow("Priority:", self.priority_input)
 
+        self.effort_input = make_effort_spinbox()
+        self.effort_input.setValue(task[11] or 0)
+        layout.addRow("Effort (man-days):", self.effort_input)
+
         self.notes_input = QTextEdit()
         self.notes_input.setAcceptRichText(False)
         self.notes_input.setPlaceholderText("Notes, links, details...")
@@ -168,5 +186,6 @@ class TaskEditDialog(QDialog):
             self.wp_input.text().strip(),
             self.priority_input.currentIndex(),
             self.notes_input.toPlainText().strip(),
+            self.effort_input.value(),
         )
         self.accept()

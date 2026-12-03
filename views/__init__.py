@@ -1,6 +1,7 @@
 """UI views for the planner, one module per screen."""
 
 from .archive import ArchiveView
+from .budget import ProjectBudgetDialog
 from .calendar_view import CalendarView
 from .calendar_widget import TaskCalendarWidget
 from .daily_log import DailyLogView
@@ -15,6 +16,7 @@ __all__ = [
     "DailyLogView",
     "DashboardView",
     "GanttTab",
+    "ProjectBudgetDialog",
     "ProjectsOverviewView",
     "StatCard",
     "TaskCalendarWidget",

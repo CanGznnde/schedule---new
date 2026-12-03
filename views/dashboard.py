@@ -162,6 +162,10 @@ class ProjectsOverviewView(QWidget):
 
         self.refresh()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()  # booked time may have changed since the cards were built
+
     def refresh(self):
         while self.grid.count() > 0:
             item = self.grid.takeAt(0)
@@ -181,9 +185,10 @@ class ProjectsOverviewView(QWidget):
         for idx, (project_id, project_name, start_date, end_date) in enumerate(projects):
             tasks = db.get_tasks(project_id)
             total = len(tasks)
-            done = len([row for row in tasks if row[5]])
+            # get_tasks rows: id, title, start_date, deadline, start_time, end_time, completed, work_package
+            done = len([row for row in tasks if row[6]])
             open_count = total - done
-            due_today = len([row for row in tasks if row[2] == today and not row[5]])
+            due_today = len([row for row in tasks if row[3] == today and not row[6]])
 
             card = QFrame()
             card.setObjectName("statCard")
@@ -205,6 +210,23 @@ class ProjectsOverviewView(QWidget):
 
             card_layout.addWidget(QLabel(f"Tasks: {open_count} open / {total} total"))
             card_layout.addWidget(QLabel(f"Due today: {due_today}"))
+
+            effort = db.get_project_effort(project_id)
+            effort_label = QLabel(db.format_effort_summary(effort).replace("  ·  ", "\n", 1))
+            effort_label.setWordWrap(True)
+            effort_label.setToolTip(db.format_effort_breakdown(effort))
+            card_layout.addWidget(effort_label)
+
+            allocation = db.get_project_allocation(project_id)
+            if allocation:
+                alloc_label = QLabel(db.format_allocation_summary(db.get_project_budget(project_id), allocation)
+                                     .replace("  →  ", "\n", 1))
+                alloc_label.setWordWrap(True)
+                card_layout.addWidget(alloc_label)
+
+            booked_label = QLabel(db.format_time_summary(db.get_time_summary(project_id)).replace("  ·  ", "\n", 1))
+            booked_label.setWordWrap(True)
+            card_layout.addWidget(booked_label)
 
             open_btn = QPushButton("Open Project")
             if self.open_project_callback is not None:
